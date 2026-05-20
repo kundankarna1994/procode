@@ -1,8 +1,9 @@
-import { useState, useRef, useEffect, type RefObject, useMemo } from "react";
+import { useState, useRef, type RefObject, useMemo, useCallback } from "react";
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { useKeyboard } from "@opentui/react";
 import { getFilteredCommands } from "./filter-commands";
 import type { Command } from "./types";
+import { useKeyboardLayer } from "../../providers/keyboard-layer";
 
 type UseCommandMenuReturn = {
   showCommandMenu: boolean;
@@ -19,6 +20,13 @@ export function useCommandMenu(): UseCommandMenuReturn {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const scrollRef = useRef<ScrollBoxRenderable | null>(null);
   const [showCommandMenu, setShowCommandMenu] = useState(false);
+
+  const { push, pop, isTopLayer } = useKeyboardLayer();
+
+  const close = useCallback(() => {
+    setShowCommandMenu(false);
+    pop("command");
+  }, [pop, setShowCommandMenu]);
 
   const commandQuery = useMemo(() => {
     return showCommandMenu && textValue.startsWith("/")
@@ -38,24 +46,28 @@ export function useCommandMenu(): UseCommandMenuReturn {
     const prefix = text.startsWith("/") ? text.slice(1) : null;
     if (prefix !== null && !prefix.includes(" ")) {
       setShowCommandMenu(true);
+      push("command", () => {
+        close();
+        return true;
+      });
     } else {
-      setShowCommandMenu(false);
+      close();
     }
   };
 
   const resolveCommand = (index: number) => {
     const command = filteredCommands[index];
     if (command) {
-      setShowCommandMenu(false);
+      close();
     }
     return command;
   };
 
   useKeyboard((key) => {
-    if (!showCommandMenu) return;
+    if (!showCommandMenu || !isTopLayer("command")) return;
     if (key.name === "escape") {
       key.preventDefault();
-      setShowCommandMenu(false);
+      close();
     } else if (key.name === "up") {
       key.preventDefault();
       setSelectedIndex((prev: number) => {
